@@ -2,7 +2,11 @@
 
 ZelixPen is a lightweight on-screen drawing and annotation tool for ZelixOS. A frameless, transparent overlay lets you mark up the visible desktop; a separate floating toolbar stays available when you switch to pointer mode.
 
-![Illustration of the ZelixPen drawing canvas and floating toolbar](docs/images/zelixpen-canvas.svg)
+<img src="docs/images/vertical-toolbar.png" alt="ZelixPen 1.2.1 vertical toolbar" align="right" width="124">
+
+## New in 1.2.1
+
+The vertical toolbar opens along the left edge. Drag the grip to move it. Use **−** to hide the palette, page controls and export options, then **+** to restore them.
 
 English, Turkish, and Spanish are available in the toolbar language selector. The selection is saved for the current user.
 
@@ -30,7 +34,7 @@ zelixpen
 
 ## Quick start
 
-1. Launch ZelixPen. The overlay covers the primary display and the toolbar appears near its upper-left corner.
+1. Launch ZelixPen. The overlay covers the primary display and the toolbar appears along its left edge.
 2. Select **Pen**, **Line**, **Arrow**, **Rectangle**, **Circle**, or **Eraser** and draw with the mouse.
 3. Choose a color and adjust the width slider to change subsequent marks.
 4. Use **Undo** or **Redo** to revise the drawing. **Clear** asks before removing all marks.
@@ -42,7 +46,7 @@ The toolbar can be dragged to another position. Pointer behavior and window stac
 
 ## Run from source
 
-Install Python and PyQt6 on an Arch-based desktop, then run:
+Install Python, PyQt6 and qt6-svg on an Arch-based desktop, then run:
 
 ```bash
 git clone https://github.com/ZelixOS/zelixpen.git
@@ -62,9 +66,9 @@ The current screen overlay uses the primary display geometry. If you use multipl
 
 The package recipe is maintained in [ZelixRepo](https://github.com/ZelixOS/zelix-repo/tree/main/zelixpen). Include the desktop session, display setup, ZelixPen version, and steps to reproduce when reporting a problem.
 
-## ZelixPen 1.2 · Sınıfta kullanım
+## ZelixPen 1.2.1 · Sınıfta kullanım
 
-- Kalem, fosforlu kalem, silgi, lazer, metin ve geometrik şekiller üst sırada.
+- Kalem, fosforlu kalem, silgi, lazer, metin ve geometrik şekiller sol kenardaki dikey araç çubuğunda. Çubuğu üstteki tutamaçtan sürükleyebilirsiniz.
   Lazer yalnızca dokunurken görünür. Metin eklemek için konuma dokunun.
 - Renklerden birine dokunun veya özel bir renk seçin. Kalınlık sürgüsü
   kalem, silgi, fosforlu kalem ve yazı boyutunu etkiler.
@@ -76,7 +80,8 @@ The package recipe is maintained in [ZelixRepo](https://github.com/ZelixOS/zelix
 - Sayfa sayacının yanındaki **+** yeni sayfa ekler. **‹** ve **›** ile
   sayfa değiştirin. Her sayfanın kendi geri alma geçmişi vardır.
   Temizlenen çizimleri geri alma düğmesiyle kurtarabilirsiniz.
-- Sağ üstteki **−** alt iki sırayı kapatır. **+** ile yeniden açın.
+- Sağ üstteki **−** renk, kalınlık, sayfa ve dosya seçeneklerini gizler.
+  **+** ile yeniden açın.
 - **PNG** yalnızca açık sayfayı, **PDF** bütün sayfaları kaydeder.
   Masaüstü modunda alttaki uygulamalar dosyaya girmez. PNG zemini
   şeffaftır. PDF görüntüleyicileri şeffaf alanı genellikle beyaz gösterir.

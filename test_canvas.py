@@ -105,6 +105,27 @@ class CanvasTests(unittest.TestCase):
         c.toolbar.toggle_compact()
         self.assertTrue(c.toolbar.background.isVisible())
 
+    def test_vertical_toolbar_fits_and_collapses(self):
+        toolbar = self.c.toolbar
+        for height in (480, 600, 720, 768, 1080):
+            toolbar.fit_height(height)
+            self.app.processEvents()
+            self.assertLessEqual(toolbar.width(), 150)
+            self.assertLessEqual(toolbar.height(), height)
+            self.assertGreater(toolbar.height(), toolbar.width())
+            self.assertLess(toolbar.btn_pointer.y(), toolbar.btn_pen.y())
+            self.assertLess(toolbar.btn_pen.y(), toolbar.btn_marker.y())
+            bottom = toolbar.language_combo.mapTo(toolbar, toolbar.language_combo.rect().bottomLeft())
+            self.assertTrue(toolbar.rect().contains(bottom))
+        toolbar.fit_height(self.c.tracked_screen.availableGeometry().height())
+        original = toolbar.size()
+        toolbar.btn_collapse.click()
+        self.assertLess(toolbar.height(), original.height())
+        self.assertTrue(toolbar.btn_undo.isVisible())
+        self.assertFalse(toolbar.background.isVisible())
+        toolbar.btn_collapse.click()
+        self.assertEqual(toolbar.size(), original)
+
     def test_templates_text_and_exports(self):
         c = self.c
         for name in ('white','grid','dots','ruled','axes','staff','dark'):

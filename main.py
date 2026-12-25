@@ -4,8 +4,9 @@ from dataclasses import dataclass, field
 from language_support import LanguagePreference, LANGUAGE_NAMES, apply_qt_language
 from PyQt6.QtCore import Qt, QPoint, QRect, QSize, QSizeF, QMarginsF, QSaveFile, QIODevice
 from PyQt6.QtGui import QIcon, QPixmap, QPageSize, QPdfWriter, QPainter, QPen, QColor, QPolygon, QGuiApplication, QImage, QKeySequence, QShortcut
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
-    QApplication, QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QLayout, QInputDialog,
+    QApplication, QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QLayout, QSizePolicy, QInputDialog,
     QColorDialog, QSlider, QLabel, QFrame, QFileDialog, QMessageBox, QComboBox
 )
 from theme_support import SystemTheme
@@ -112,11 +113,41 @@ class Page:
     redo: list = field(default_factory=list)
 
 
+class ToolbarCombo(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(self.palette().buttonText().color(), 2))
+        x, y = self.width() - 14, self.height() // 2
+        painter.drawPolyline(QPolygon([QPoint(x-4, y-2), QPoint(x, y+2), QPoint(x+4, y-2)]))
+        painter.end()
+
+
 class FloatingToolbar(QFrame):
     """One movable window remains interactive in pointer mode."""
-    tools = {'pointer': '↖', 'pen': '✎', 'marker': '▰', 'eraser': '⌫',
-             'line': '╱', 'arrow': '→', 'rect': '□', 'circle': '○',
-             'triangle': '△', 'text': 'T', 'laser': '◎'}
+    # Each path uses the same 24-unit grid, independent of the desktop font.
+    icons = {
+        'pointer': 'M4 3L20 13L13 14L10 21Z',
+        'pen': 'M4 16L16 4Q18 2 20 4T20 8L8 20L3 21Z M14 6L18 10 M4 16L8 20',
+        'marker': 'M7 12L16 3L21 8L12 17Z M8 13L4 17L7 20L11 16 M3 21H18',
+        'eraser': 'M3 14L13 4Q14 3 15 4L21 10L11 20H8Z M7 10L15 17 M10 20H21',
+        'line': 'M5 19L19 5 M4 19H6 M18 5H20',
+        'arrow': 'M4 20L20 4M9 4H20V15',
+        'rect': 'M3 5H21V19H3Z',
+        'circle': 'M21 12A9 9 0 1 0 3 12A9 9 0 1 0 21 12',
+        'triangle': 'M12 3L22 20H2Z',
+        'text': 'M4 8V4H20V8 M12 4V20 M8 20H16',
+        'laser': 'M15 12A3 3 0 1 0 9 12A3 3 0 1 0 15 12 M12 2V5 M12 19V22 M2 12H5 M19 12H22 M5 5L7 7 M17 17L19 19 M5 19L7 17 M17 7L19 5',
+        'undo': 'M9 4L3 10L9 16 M4 10H15Q21 10 21 16V19',
+        'redo': 'M15 4L21 10L15 16 M20 10H9Q3 10 3 16V19',
+        'clear': 'M3 6H21 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17',
+        'close': 'M6 6L18 18 M6 18L18 6',
+        'collapse': 'M5 12H19', 'expand': 'M5 12H19 M12 5V19',
+        'previous': 'M15 5L8 12L15 19', 'next': 'M9 5L16 12L9 19',
+    }
+    tools = ('pointer', 'pen', 'marker', 'eraser', 'line', 'arrow',
+             'rect', 'circle', 'triangle', 'text', 'laser')
 
     def __init__(self, canvas):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
@@ -124,89 +155,179 @@ class FloatingToolbar(QFrame):
         self.canvas = canvas
         self.drag_position = QPoint()
         self.compact = False
-        self.setStyleSheet("""
-            FloatingToolbar { background:#15171d; border:1px solid #414652; border-radius:12px }
-            QPushButton, QComboBox { background:#252932; color:#f4f5fa; border:1px solid #383d48;
-                padding:4px 6px; border-radius:7px; font-size:15px; min-height:32px }
-            QPushButton:hover { background:#394051; border-color:#828fa7 }
-            QPushButton:checked { background:#2064c5; color:white; border-color:#73aafa }
-            QPushButton:disabled { color:#737986 }
-            QLabel { color:#dddfe9; font-size:14px }
-            QSlider::groove:horizontal { background:#596174; height:5px; border-radius:2px }
-            QSlider::handle:horizontal { background:#b0d0ff; width:21px; margin:-9px 0; border-radius:10px }
-        """)
-        root = QVBoxLayout(self)
-        root.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
-        root.setContentsMargins(9, 9, 9, 9)
-        root.setSpacing(6)
-        self.rows = []
-        for _ in range(3):
-            row = QHBoxLayout()
-            row.setSpacing(5)
-            root.addLayout(row)
-            self.rows.append(row)
-        primary, colors, pages = self.rows
-        primary.addWidget(QLabel('  ⠿  '))
         self.actions = {}
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet("""
+            QFrame#rail { background:#171b24; border:1px solid #394152; border-radius:16px }
+            QPushButton, QComboBox { color:#edf1fc; background:transparent;
+                border:1px solid transparent; border-radius:9px; font-size:14px; font-weight:550 }
+            QPushButton:hover { background:#313b4d }
+            QPushButton:checked, QPushButton:pressed { background:#215fce; color:white }
+            QPushButton:disabled { color:#777f91 }
+            QComboBox, QPushButton[export="true"] { background:#252c3b; padding-left:4px }
+            QComboBox::drop-down { border:none; width:22px }
+            QComboBox QAbstractItemView { padding:5px; font-size:15px }
+            QComboBox QAbstractItemView::item { min-height:36px }
+            QLabel { color:#cbd4ea; font-size:13px }
+            QFrame#divider { background:#3c4351 }
+            QSlider::groove:horizontal { background:#596174; height:5px; border-radius:2px }
+            QSlider::sub-page:horizontal { background:#4989fe; border-radius:2px }
+            QSlider::handle:horizontal { background:#89b4ff; width:18px; margin:-7px 0; border-radius:9px }
+        """)
+        outer = QVBoxLayout(self)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        outer.setContentsMargins(0, 0, 0, 0)
+        rail = QFrame()
+        rail.setObjectName('rail')
+        rail.setFixedWidth(148)
+        outer.addWidget(rail)
+        root = QVBoxLayout(rail)
+        self.rail_layout = root
+        root.setContentsMargins(9, 6, 9, 9)
+        root.setSpacing(3)
 
-        def button(row, key, symbol, slot):
-            btn = QPushButton(symbol)
-            btn.setMinimumWidth(42)
+        def row(parent):
+            layout = QHBoxLayout()
+            layout.setSpacing(2)
+            parent.addLayout(layout)
+            return layout
+
+        def divider(parent):
+            rule = QFrame()
+            rule.setObjectName('divider')
+            rule.setFixedHeight(1)
+            parent.addWidget(rule)
+
+        def button(layout, key, slot, label=''):
+            btn = QPushButton(label)
+            btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            btn.setIconSize(QSize(23, 23))
             btn.clicked.connect(slot)
-            row.addWidget(btn)
+            layout.addWidget(btn, 1)
             setattr(self, 'btn_' + key, btn)
             self.actions[key] = btn
             return btn
 
-        for key, symbol in self.tools.items():
-            btn = button(primary, key, symbol, lambda _, k=key: self.set_mode(k))
-            btn.setCheckable(True)
-        self.btn_pen.setChecked(True)
-        button(primary, 'collapse', '−', self.toggle_compact)
-        button(primary, 'close', '×', canvas.close_application)
+        header = row(root)
+        handle = QLabel('⠿')
+        handle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        handle.setStyleSheet('font-size:22px; color:#969fb5')
+        handle.setCursor(Qt.CursorShape.SizeAllCursor)
+        header.addWidget(handle, 1)
+        button(header, 'collapse', self.toggle_compact)
+        button(header, 'close', canvas.close_application)
+        divider(root)
+
+        for group in (('pointer',), ('pen',), ('marker', 'eraser'), ('line', 'arrow'),
+                      ('rect', 'circle'), ('triangle', 'text'), ('laser', 'color')):
+            line = row(root)
+            for key in group:
+                if key == 'color':
+                    button(line, key, self.choose_color)
+                else:
+                    btn = button(line, key, lambda _, k=key: self.set_mode(k))
+                    btn.setCheckable(True)
+        history = row(root)
+        button(history, 'undo', canvas.undo)
+        button(history, 'redo', canvas.redo)
+        button(history, 'clear', canvas.clear_canvas)
+
+        self.extra = QWidget()
+        root.addWidget(self.extra)
+        lower = QVBoxLayout(self.extra)
+        lower.setContentsMargins(0, 0, 0, 0)
+        lower.setSpacing(3)
+        divider(lower)
         self.swatches = []
-        for value in ('#ef4444', '#ffb020', '#ffe13c', '#23b77c', '#3182f6', '#984de8', '#171923', '#ffffff'):
+        for i, value in enumerate(('#ef4444', '#ff9924', '#ffe13c', '#23b77c',
+                                   '#3182f6', '#984de8', '#171923', '#ffffff')):
+            if i % 4 == 0:
+                colors = row(lower)
             btn = QPushButton()
-            btn.setFixedWidth(42)
+            btn.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             btn.setAccessibleName(value)
             btn.setIcon(self.swatch(value))
-            btn.setIconSize(QSize(26, 26))
+            btn.setIconSize(QSize(24, 24))
             btn.clicked.connect(lambda _, v=value: self.set_color(QColor(v)))
-            colors.addWidget(btn)
+            colors.addWidget(btn, 1)
             self.swatches.append(btn)
-        button(colors, 'color', '◈', self.choose_color)
-        self.width_label = QLabel()
-        colors.addWidget(self.width_label)
+        width = row(lower)
         self.slider_width = QSlider(Qt.Orientation.Horizontal)
         self.slider_width.setRange(2, 30)
         self.slider_width.setValue(canvas.pen_width)
-        self.slider_width.setMinimumWidth(95)
         self.slider_width.valueChanged.connect(self.change_width)
-        colors.addWidget(self.slider_width)
-        button(colors, 'undo', '↶', canvas.undo)
-        button(colors, 'redo', '↷', canvas.redo)
-        self.background = QComboBox()
+        width.addWidget(self.slider_width, 1)
+        self.width_label = QLabel()
+        self.width_label.setFixedWidth(42)
+        self.width_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        width.addWidget(self.width_label)
+        divider(lower)
+        self.background = ToolbarCombo()
         for key in ('transparent', 'white', 'dark', 'grid', 'ruled', 'dots', 'axes', 'staff', 'image'):
             self.background.addItem('', key)
         self.background.activated.connect(self.select_background)
-        pages.addWidget(self.background)
-        button(pages, 'previous', '‹', lambda: canvas.goto(canvas.index - 1))
+        lower.addWidget(self.background)
+        pages = row(lower)
+        button(pages, 'previous', lambda: canvas.goto(canvas.index - 1))
         self.counter = QLabel()
+        self.counter.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pages.addWidget(self.counter)
-        button(pages, 'next', '›', lambda: canvas.goto(canvas.index + 1))
-        button(pages, 'new', '+', canvas.new_page)
-        pages.addStretch()
-        button(pages, 'save', 'PNG', canvas.save_canvas)
-        button(pages, 'pdf', 'PDF', canvas.save_pdf)
-        button(pages, 'clear', '⌧', canvas.clear_canvas)
-        self.language_combo = QComboBox()
+        button(pages, 'next', lambda: canvas.goto(canvas.index + 1))
+        new = row(lower)
+        button(new, 'new', canvas.new_page)
+        exports = row(lower)
+        button(exports, 'save', canvas.save_canvas, 'PNG').setProperty('export', True)
+        button(exports, 'pdf', canvas.save_pdf, 'PDF').setProperty('export', True)
+        self.language_combo = ToolbarCombo()
         for code, name in LANGUAGE_NAMES.items():
-            self.language_combo.addItem(code.upper(), code)
-            self.language_combo.setItemData(self.language_combo.count()-1, name, Qt.ItemDataRole.ToolTipRole)
+            self.language_combo.addItem(name, code)
         self.language_combo.activated.connect(lambda i: canvas.set_language(self.language_combo.itemData(i)))
-        pages.addWidget(self.language_combo)
+        lower.addWidget(self.language_combo)
         self.system_theme = SystemTheme(self)
+        self.system_theme.on_change = self.refresh_icons
+        self.refresh_icons()
+        self.fit_height(QGuiApplication.primaryScreen().availableGeometry().height())
         self.retranslate_ui()
+
+    def fit_height(self, height):
+        # Fifteen button and combo rows, two colour rows and the width slider.
+        size = max(22, min(49, (height - 106) // 17))
+        if getattr(self, '_sizing', None) == (size, self.compact):
+            return
+        self._sizing = (size, self.compact)
+        for btn in self.actions.values():
+            btn.setFixedHeight(size)
+            btn.setIconSize(QSize(20, 20) if size < 28 else QSize(23, 23))
+        for btn in self.swatches:
+            btn.setFixedHeight(min(size, 36))
+        self.slider_width.setFixedHeight(min(size, 34))
+        for combo in (self.background, self.language_combo):
+            combo.setFixedHeight(size)
+        self.extra.layout().activate()
+        self.rail_layout.invalidate()
+        self.rail_layout.activate()
+        self.layout().invalidate()
+        self.layout().activate()
+
+    def refresh_icons(self):
+        for key, btn in self.actions.items():
+            if key == 'collapse' and self.compact:
+                key = 'expand'
+            if key not in self.icons:
+                continue
+            icon = QIcon()
+            for state, color in ((QIcon.State.Off, '#e2e8f6' if self.system_theme.dark else '#293448'),
+                                 (QIcon.State.On, '#ffffff')):
+                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+                       f'<path d="{self.icons[key]}" fill="none" stroke="{color}" '
+                       'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+                pixmap = QPixmap(48, 48)
+                pixmap.fill(Qt.GlobalColor.transparent)
+                painter = QPainter(pixmap)
+                QSvgRenderer(svg.encode()).render(painter)
+                painter.end()
+                icon.addPixmap(pixmap, QIcon.Mode.Normal, state)
+            btn.setIcon(icon)
 
     @staticmethod
     def swatch(value):
@@ -238,10 +359,11 @@ class FloatingToolbar(QFrame):
     def refresh(self):
         c = self.canvas
         active = 'pointer' if c.pointer_mode else c.current_mode
-        for name, symbol in self.tools.items():
-            btn = self.actions[name]
-            btn.setChecked(name == active)
-            btn.setText(symbol + (' ' + c.t(name) if name in ('pen', active) else ''))
+        for name in self.tools:
+            self.actions[name].setChecked(name == active)
+        self.btn_pointer.setText(' ' + c.t('pointer'))
+        self.btn_pen.setText(' ' + c.t('pen'))
+        self.btn_new.setText('+  ' + c.t('new'))
         self.btn_color.setIcon(self.swatch(c.current_color))
         self.counter.setText(f'{c.index + 1} / {len(c.pages)}')
         self.btn_previous.setEnabled(c.index > 0)
@@ -250,22 +372,15 @@ class FloatingToolbar(QFrame):
         self.btn_undo.setEnabled(bool(c.shapes))
         self.btn_redo.setEnabled(bool(c.redo_stack))
         self.btn_collapse.setToolTip(c.t('expand' if self.compact else 'collapse'))
+        self.btn_collapse.setAccessibleName(self.btn_collapse.toolTip())
         if c.tracked_screen:
-            self.layout().activate()
-            c.fit_screen(c.tracked_screen.geometry())
+            c.fit_toolbar(c.tracked_screen.availableGeometry())
 
     def toggle_compact(self):
         self.compact = not self.compact
-        for row in self.rows[1:]:
-            for i in range(row.count()):
-                widget = row.itemAt(i).widget()
-                if widget:
-                    widget.setVisible(not self.compact)
-        self.btn_collapse.setText('+' if self.compact else '−')
+        self.extra.setVisible(not self.compact)
+        self.refresh_icons()
         self.refresh()
-        self.layout().activate()
-        if self.canvas.tracked_screen:
-            self.canvas.fit_screen(self.canvas.tracked_screen.geometry())
 
     def set_mode(self, mode):
         self.canvas.cancel_stroke()
@@ -351,7 +466,8 @@ class Canvas(QWidget):
         self.toolbar = FloatingToolbar(self)
         self.pointer_toolbar = self.toolbar
         self.toolbar.adjustSize()
-        self.toolbar.move(screen_geometry.topLeft() + QPoint(40, 40))
+        area = QGuiApplication.primaryScreen().availableGeometry()
+        self.toolbar.move(area.left() + 14, area.center().y() - self.toolbar.height() // 2)
         for sequence, action in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Ctrl+N", self.new_page), ("Ctrl+S", self.save_canvas), ("Esc", self.close_application)):
             shortcut = QShortcut(QKeySequence(sequence), self.toolbar)
             shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
@@ -366,13 +482,19 @@ class Canvas(QWidget):
     def track_screen(self, screen):
         if self.tracked_screen is not None:
             self.tracked_screen.geometryChanged.disconnect(self.fit_screen)
+            self.tracked_screen.availableGeometryChanged.disconnect(self.fit_toolbar)
         self.tracked_screen = screen
         if screen is not None:
             screen.geometryChanged.connect(self.fit_screen)
+            screen.availableGeometryChanged.connect(self.fit_toolbar)
             self.fit_screen(screen.geometry())
 
     def fit_screen(self, geometry):
         self.setGeometry(geometry)
+        self.fit_toolbar(self.tracked_screen.availableGeometry())
+
+    def fit_toolbar(self, geometry):
+        self.toolbar.fit_height(geometry.height())
         x = max(geometry.x(), min(self.toolbar.x(), geometry.right() - self.toolbar.width() + 1))
         y = max(geometry.y(), min(self.toolbar.y(), geometry.bottom() - self.toolbar.height() + 1))
         self.toolbar.move(x, y)
