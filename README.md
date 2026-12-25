@@ -6,13 +6,13 @@ ZelixPen is a lightweight on-screen drawing and annotation tool for ZelixOS. A f
 
 English, Turkish, and Spanish are available in the toolbar language selector. The selection is saved for the current user.
 
-## Features
+## New in 1.2
 
-- Freehand pen, line, arrow, rectangle, circle, and eraser tools.
-- Adjustable drawing color and line width.
-- Pointer mode to interact with applications beneath the overlay, then return to drawing with a tool selection.
-- Undo and redo, clear all marks, and save the current drawing as a transparent PNG.
-- Keyboard shortcuts: `Ctrl+Z` undo, `Ctrl+Shift+Z` redo, and `Esc` exit.
+- Annotate with a pen, translucent highlighter, text, geometric shapes, arrows and a temporary laser pointer.
+- Choose a whiteboard, chalkboard, grid, ruled paper, dots, coordinates, music staff or a custom image.
+- Keep separate undo and redo histories for each page. Erasing preserves the background.
+- Save the current page as a PNG or the entire lesson as a PDF. Desktop mode exports annotations only.
+- Use `Ctrl+N` to add a page, `Ctrl+S` to save a PNG, `Ctrl+Z` to undo and `Ctrl+Shift+Z` to redo when the toolbar has focus.
 
 ## Install
 
@@ -34,8 +34,8 @@ zelixpen
 2. Select **Pen**, **Line**, **Arrow**, **Rectangle**, **Circle**, or **Eraser** and draw with the mouse.
 3. Choose a color and adjust the width slider to change subsequent marks.
 4. Use **Undo** or **Redo** to revise the drawing. **Clear** asks before removing all marks.
-5. Choose **Save** to export a transparent PNG; choose a destination in the file dialog.
-6. Select **Pointer** to hide the drawing layer and interact with the desktop. Choose a drawing tool to return to annotation mode.
+5. Use **+** beside the page counter to add a page. Select **PNG** or **PDF** before exiting to keep your work.
+6. Select **Pointer** to use the desktop. Opaque boards hide temporarily. Desktop annotations stay visible. Choose a drawing tool to return to annotation mode.
 7. Press `Esc` or the close button to exit.
 
 The toolbar can be dragged to another position. Pointer behavior and window stacking can vary by desktop compositor; the application is designed for ZelixOS desktop sessions, including KDE Plasma.
@@ -61,3 +61,26 @@ The current screen overlay uses the primary display geometry. If you use multipl
 - **Language is not what you expect:** select a language in the toolbar; the choice is saved for the user.
 
 The package recipe is maintained in [ZelixRepo](https://github.com/ZelixOS/zelix-repo/tree/main/zelixpen). Include the desktop session, display setup, ZelixPen version, and steps to reproduce when reporting a problem.
+
+## ZelixPen 1.2 · Sınıfta kullanım
+
+- Kalem, fosforlu kalem, silgi, lazer, metin ve geometrik şekiller üst sırada.
+  Lazer yalnızca dokunurken görünür. Metin eklemek için konuma dokunun.
+- Renklerden birine dokunun veya özel bir renk seçin. Kalınlık sürgüsü
+  kalem, silgi, fosforlu kalem ve yazı boyutunu etkiler.
+- Zemin listesinden beyaz tahta, kara tahta, çizgili, kareli, noktalı,
+  koordinat düzlemi veya porte seçin. PNG, JPEG ve WebP görsellerini
+  zemin olarak açabilirsiniz. Silgi sadece çizimleri etkiler.
+- **İmleç** modunda opak tahtayı geçici olarak gizleyip masaüstünü kullanın.
+  Çizim aracına dönünce sayfa geri gelir. Masaüstü zemininde notlar görünür kalır.
+- Sayfa sayacının yanındaki **+** yeni sayfa ekler. **‹** ve **›** ile
+  sayfa değiştirin. Her sayfanın kendi geri alma geçmişi vardır.
+  Temizlenen çizimleri geri alma düğmesiyle kurtarabilirsiniz.
+- Sağ üstteki **−** alt iki sırayı kapatır. **+** ile yeniden açın.
+- **PNG** yalnızca açık sayfayı, **PDF** bütün sayfaları kaydeder.
+  Masaüstü modunda alttaki uygulamalar dosyaya girmez. PNG zemini
+  şeffaftır. PDF görüntüleyicileri şeffaf alanı genellikle beyaz gösterir.
+  Ders bitmeden kaydedin. Düzenlenebilir sayfalar oturum kapatılınca silinir.
+
+Kısayollar araç çubuğunda odak varken kullanılabilir. Ctrl+N sayfa ekler,
+Ctrl+S PNG kaydeder, Ctrl+Z geri alır, Ctrl+Shift+Z yineler ve Esc çıkar.
